@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 
+import { extractPreCodeBlock } from '../client/src/lib/markdownCode.js'
+
 const messageSource = fs.readFileSync(
   new URL('../client/src/components/Message.jsx', import.meta.url),
   'utf8'
@@ -81,4 +83,48 @@ test('message presentation remains theme-variable driven', () => {
   assert.match(presentation, /var\(--bg3\)/)
   assert.match(presentation, /var\(--border2\)/)
   assert.doesNotMatch(presentation, /color:\s*#0d0d0d/)
+})
+
+test('markdown distinguishes pre/code blocks from inline code in react-markdown v9', () => {
+  assert.match(messageSource, /import \{ extractPreCodeBlock \} from '\.\.\/lib\/markdownCode\.js'/)
+  assert.match(messageSource, /pre\(\{ node, children \}\)/)
+  assert.doesNotMatch(messageSource, /code\(\{\s*inline/)
+  assert.match(messageSource, /<code style=\{styles\.inlineCode\}>\{children\}<\/code>/)
+
+  assert.deepEqual(
+    extractPreCodeBlock({
+      type: 'element',
+      tagName: 'pre',
+      children: [{
+        type: 'element',
+        tagName: 'code',
+        properties: { className: ['language-bash'] },
+        children: [{ type: 'text', value: 'pm2 logs gmtable\n' }]
+      }]
+    }),
+    { lang: 'bash', code: 'pm2 logs gmtable' }
+  )
+
+  assert.deepEqual(
+    extractPreCodeBlock({
+      type: 'element',
+      tagName: 'pre',
+      children: [{
+        type: 'element',
+        tagName: 'code',
+        properties: {},
+        children: [{ type: 'text', value: 'line 1\nline 2\n\n' }]
+      }]
+    }),
+    { lang: 'text', code: 'line 1\nline 2\n' }
+  )
+
+  assert.equal(
+    extractPreCodeBlock({
+      type: 'element',
+      tagName: 'pre',
+      children: [{ type: 'text', value: 'plain pre' }]
+    }),
+    null
+  )
 })

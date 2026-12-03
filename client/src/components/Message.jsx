@@ -18,6 +18,7 @@ import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/pris
 import EchoLinkMark from './EchoLinkMark.jsx'
 import MessageImageGrid, { ZoomableImage } from './MessageImages.jsx'
 import { attachmentImageUrl } from '../lib/imageGallery.js'
+import { extractPreCodeBlock } from '../lib/markdownCode.js'
 
 // EchoLink UI Phase 3.3: light syntax highlighter
 SyntaxHighlighter.registerLanguage('bash', bash)
@@ -384,11 +385,14 @@ function Message({ role, content, streaming, images, think, toolStatus, actionRe
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
-                  code({ inline, className, children }) {
-                    const lang = /language-(\w+)/.exec(className || '')?.[1]
-                    return !inline
-                      ? <CodeBlock lang={lang || 'text'} code={String(children).replace(/\n$/, '')} />
-                      : <code style={styles.inlineCode}>{children}</code>
+                  pre({ node, children }) {
+                    const block = extractPreCodeBlock(node)
+                    return block
+                      ? <CodeBlock lang={block.lang} code={block.code} />
+                      : <pre style={{ overflowX: 'auto', maxWidth: '100%', margin: '8px 0' }}>{children}</pre>
+                  },
+                  code({ children }) {
+                    return <code style={styles.inlineCode}>{children}</code>
                   },
                   p: ({ children }) => <p style={{ margin: '0 0 8px', maxWidth: '100%', overflowWrap: 'anywhere' }}>{children}</p>,
                   ul: ({ children }) => <ul style={{ paddingLeft: 20, marginBottom: 8 }}>{children}</ul>,
